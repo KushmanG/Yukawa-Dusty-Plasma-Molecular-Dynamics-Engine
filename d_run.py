@@ -1,7 +1,15 @@
 from c_test import run_validation
 from b_sim import *
 
+# Datset Size management for Main Dataset
+GAMMA_VALUE_COUNT = 10
+KAPPA_VALUE_COUNT = 10
+SEED_COUNT = 20
 
+# Dataset Size management for Pilot Dataset
+P_GAMMA_VALUE_COUNT = 3
+P_KAPPA_VALUE_COUNT = 3
+P_SEED_COUNT = 3
 def parse_args():
     p = argparse.ArgumentParser(description= "Generating a 2D Dusty Plasma Dataset")
     p.add_argument("--skip-validation", action = "store_true")
@@ -32,13 +40,13 @@ Dataset size = Number of gamma values x Number of kappa values x Seeds per gamma
 We use logarithmic spacing between adjacent gamma values and linear spacing between adjacent kappa values
 '''
 if args.pilot:
-    gammas = np.logspace(np.log10(2), np.log10(1200), 3)    # 3 gamma values
-    kappas = np.linspace(1, 3, 3)                           # 3 kappa values
-    n_seeds = 3                                             # 3 seeds per gamma-kappa pair
+    gammas = np.logspace(np.log10(2), np.log10(1200), P_GAMMA_VALUE_COUNT)    # 3 gamma values
+    kappas = np.linspace(1, 3, P_KAPPA_VALUE_COUNT)                           # 3 kappa values
+    n_seeds = P_SEED_COUNT                                             # 3 seeds per gamma-kappa pair
 else:
-    gammas = np.logspace(np.log10(2), np.log10(1200), 10)   # 10 gamma values
-    kappas = np.linspace(1, 3, 10)                           # 10 kappa values
-    n_seeds = 20                                            # 20 seeds per gamma-kappa pair
+    gammas = np.logspace(np.log10(2), np.log10(1200), GAMMA_VALUE_COUNT)   # 10 gamma values
+    kappas = np.linspace(1, 3, KAPPA_VALUE_COUNT)                           # 10 kappa values
+    n_seeds = SEED_COUNT                                             # 20 seeds per gamma-kappa pair
 
 n_samples = len(gammas) * len(kappas) * n_seeds
 print(f"Grid: {len(gammas)} gammas x {len(kappas)} kappas x {n_seeds} seeds = {n_samples} samples")
