@@ -1,11 +1,6 @@
 from c_test import run_validation
 from b_sim import *
 
-# Datset Size management for Main Dataset
-GAMMA_VALUE_COUNT = 10
-KAPPA_VALUE_COUNT = 10
-SEED_COUNT = 20
-
 # Dataset Size management for Pilot Dataset
 P_GAMMA_VALUE_COUNT = 3
 P_KAPPA_VALUE_COUNT = 3
@@ -13,8 +8,14 @@ P_SEED_COUNT = 3
 def parse_args():
     p = argparse.ArgumentParser(description= "Generating a 2D Dusty Plasma Dataset")
     p.add_argument("--skip-validation", action = "store_true")
-    p.add_argument("--pilot", action = "store_true", help = "tiny 3x3x3 grid for a fast smoke test") #action = "store_true" makes it a boolean CLI arg
-
+    p.add_argument("--pilot", action = "store_true", help = "Tiny 3x3x3 grid for a fast smoke test") 
+    p.add_argument("--frames", type = int, default = 6000, help = "Number of frames to simulate per sample")
+    p.add_argument("--particles", type = int, default = 256, help = "Number of particles per sample")
+    p.add_argument("--time-step", type = float, default = 0.01, help = "Time step for simulation")
+    p.add_argument("--gamma", type = int, default = 10, help = "Number of gamma values to simulate")
+    p.add_argument("--kappa", type = int, default = 10, help = "Number of kappa values to simulate")
+    p.add_argument("--seeds", type = int, default = 20, help = "Number of seeds to simulate per gamma-kappa pair")
+    p.add_argument("--sampling-time", type = float, default = 60.0, help = "Sampling time for simulation")
     return p.parse_args()
 
 args = parse_args()
@@ -44,9 +45,9 @@ if args.pilot:
     kappas = np.linspace(1, 3, P_KAPPA_VALUE_COUNT)                           # 3 kappa values
     n_seeds = P_SEED_COUNT                                             # 3 seeds per gamma-kappa pair
 else:
-    gammas = np.logspace(np.log10(2), np.log10(1200), GAMMA_VALUE_COUNT)   # 10 gamma values
-    kappas = np.linspace(1, 3, KAPPA_VALUE_COUNT)                           # 10 kappa values
-    n_seeds = SEED_COUNT                                             # 20 seeds per gamma-kappa pair
+    gammas = np.logspace(np.log10(2), np.log10(1200), args.gamma)   
+    kappas = np.linspace(1, 3, args.kappa)                           
+    n_seeds = args.seeds                                             
 
 n_samples = len(gammas) * len(kappas) * n_seeds
 print(f"Grid: {len(gammas)} gammas x {len(kappas)} kappas x {n_seeds} seeds = {n_samples} samples")
@@ -54,7 +55,7 @@ print(f"  gammas = {np.round(gammas, 1)}")
 print(f"  kappas = {np.round(kappas, 2)}")
 
 # Deciding output directory and making them
-out_dir = "pilot_data" if args.pilot else "data"
+out_dir = "pilot_data" if args.pilot else f"data_{args.frames}frames_{args.particles}particles_{len(gammas)}x{len(kappas)}x{n_seeds}"
 os.makedirs(out_dir, exist_ok = True)
 
 '''
@@ -67,10 +68,10 @@ which is a universal incremental counter as the seed of every rng value we choos
 id = 0 # Initialized to 0
 manifest_rows = [] # Array, will later be converted to a csv (manifest.csv holding all data of a sample)
 
-N = 256                            
-dt = 0.01
+N = args.particles                       
+dt = args.time_step
 friction = 1.0
-steps = 6000
+steps = args.sampling_time / args.time_step  # Total number of steps to simulate per sample
 
 # 1 gamma, 1 kappa and 1 seed describes one sample, so this triple loop iterates over all samples
 '''
@@ -101,40 +102,45 @@ for gamma in gammas:
             x = initial_positions(N, l, random)
             v = initial_velocities(N, T, random)
             a = net_force(x, l, kappa)
-            for step in range(steps):
-                x, v, a = thermostat(x, v, a, T, friction, dt, l, kappa, random)
 
-            # Step 2.5: Sample dir
-            dir = os.path.join(out_dir, f"sample_{id:04d}")
-            os.makedirs(dir, exist_ok = True)
+            steps_sample = steps // args.frames
+            for n in range(1, args.frames + 1):
+                for step in range(steps_sample):
+                    x, v, a = thermostat(x, v, a, T, friction, dt, l, kappa, random)
+                
+                t = n * steps_sample * dt
 
-            # Step 3: Saving positions
-            np.save(os.path.join(dir, "positions.npy"), x)
+                # Step 2.5: Sample dir
+                dir = os.path.join(out_dir, f"sample_{id:04d}")
+                os.makedirs(dir, exist_ok = True)
 
-            # Step 4: Saving metadata.
-            # Current metadata schema: [Gamma, Kappa, N], editable
-            np.save(os.path.join(dir, "metadata.npy"), np.array([gamma, kappa, N]))
+                # Step 3: Saving positions
+                np.save(os.path.join(dir, f"positions_t={t:.2f}.npy"), x)
 
-            # Step 5: Save snapshot.png
-            figure, axis = plt.subplots(figsize=(4, 4))
-            axis.scatter(x[:, 0], x[:, 1], s=10)
-            axis.set_aspect("equal") #Square Box
-            axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
+                # Step 4: Saving metadata.
+                # Current metadata schema: [Gamma, Kappa, N], editable
+                np.save(os.path.join(dir, f"metadata_t={t:.2f}.npy"), np.array([gamma, kappa, N]))
 
-            figure.savefig(os.path.join(dir, "snapshot.png"), dpi=80)
+                # Step 5: Save snapshot.png
+                figure, axis = plt.subplots(figsize=(4, 4))
+                axis.scatter(x[:, 0], x[:, 1], s=10)
+                axis.set_aspect("equal") #Square Box
+                axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
 
-            # Step 6: Close the plot
-            plt.close(figure)          
+                figure.savefig(os.path.join(dir, f"snapshot_t={t:.2f}.png"), dpi=80)
 
-            # Step 7: Append it all to the global record i.e manifest.csv
-            seed = id % n_seeds + 1
-            manifest_rows.append((id, gamma, kappa, seed))
-            print(f"[{id+1}/{n_samples}]\ngamma = {gamma}\nkappa = {kappa}") # Prints how many samples have been printed and their corresponding gamma kappa values
-            ''' Like:
-                    [2/27]
-                        gamma = 2.0
-                        kappa = 1.0
-            '''
+                # Step 6: Close the plot
+                plt.close(figure)          
+
+                # Step 7: Append it all to the global record i.e manifest.csv
+                seed = id % n_seeds + 1
+                manifest_rows.append((id, gamma, kappa, seed))
+                print(f"[{id+1}/{n_samples}]\ngamma = {gamma}\nkappa = {kappa}") # Prints how many samples have been printed and their corresponding gamma kappa values
+                ''' Like:
+                        [2/27]
+                            gamma = 2.0
+                            kappa = 1.0
+                '''
 
             # Step 8: Go to the next id
             id = id+1
@@ -148,6 +154,17 @@ with open(manifest_path, "w", newline="") as f:
     writer = csv.writer(f)
     writer.writerow(["sample_id", "gamma", "kappa", "seed"])   # header
     writer.writerows(manifest_rows)                            # all rows at once
+
+summary_path = os.path.join(out_dir, "data_summary.txt")
+with open(summary_path, "w", newline="") as f:
+    f.write(f"Gamma values: {gammas}\n")
+    f.write(f"Kappa values: {kappas}\n")
+    f.write(f"Seeds per pair: {n_seeds}\n")
+    f.write(f"Frames per sample: {args.frames}\n")
+    f.write(f"Particles: {N}\n")
+    f.write(f"Sampling time: {args.sampling_time}\n")
+    f.write(f"Time step: {dt}\n")
+    
 
 print(f"Done: {id} samples written to {out_dir}/")
 print(f"Manifest: {manifest_path}")

@@ -64,22 +64,24 @@ git clone https://github.com/KushmanG/Yukawa-Dusty-Plasma-Molecular-Dynamics-Eng
 cd Yukawa-Dusty-Plasma-Molecular-Dynamics-Engine
 python3 -m venv md && source md/bin/activate
 pip install -r requirements.txt
+python3 run.py [arguments]
 ```
 
-```
-python3 test.py                # run the 5-gate validation ladder
-python3 run.py --pilot         # pilot dataset 
-python3 run.py                 # full dataset
-```
 
-| run.py flag       | What it does                                          | When to use it                                                         |
-| ----------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| --skip-validation | Creates a dataset without using the validation ladder | Arbitrary                                                              |
-| --pilot           | Runs validation and returns a small 3x3x3 dataset     | Just to check if the pipeline works/to test the CNN on a small dataset |
+| run.py args | What it does | When to use it |
+|---|---|---|
+| `--skip-validation` | Creates a dataset without using the validation ladder | Arbitrary |
+| `--pilot` | Runs validation and returns a small 3x3x3 dataset | Just to check if the pipeline works/to test the CNN on a small dataset |
+| `--frames` | Sets the number of frames (snapshots) taken per sample, default 6000 | When you need more/fewer timestamped snapshots per sample, e.g. for the g(r) benchmark |
+| `--particles` | Sets the number of particles per sample, default 256 | When you want a bigger or smaller simulated system |
+| `--time-step` | Sets the simulation time step `dt`, default 0.01 | To trade off accuracy vs. speed of the simulation |
+| `--gamma` | Sets the number of gamma values in the grid, default 10 | To make the gamma sweep coarser or finer |
+| `--kappa` | Sets the number of kappa values in the grid, default 10 | To make the kappa sweep coarser or finer |
+| `--seeds` | Sets the number of seeds per gamma-kappa pair, default 20 | To control how many independent samples exist per (gamma, kappa) combination |
+| `--sampling-time` | Sets the total physical time simulated per sample, default 60.0 | To control how long each sample's trajectory runs before/while frames are taken |
 
-Things I need to talk about:
+> Note: `--frames`, `--particles`, `--gamma`, `--kappa`, `--seeds`, `--sampling-time`, and `--time-step` only apply when `--pilot` is **not** set. Pilot mode uses the fixed `P_GAMMA_VALUE_COUNT` / `P_KAPPA_VALUE_COUNT` / `P_SEED_COUNT` constants instead.
 
-1. Validation Ladder
 
 ## The Validation Ladder
 
