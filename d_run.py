@@ -103,47 +103,47 @@ for gamma in gammas:
             v = initial_velocities(N, T, random)
             a = net_force(x, l, kappa)
 
-            steps_sample = steps // args.frames
+            steps_sample = int(steps // args.frames)
             for n in range(1, args.frames + 1):
                 for step in range(steps_sample):
                     x, v, a = thermostat(x, v, a, T, friction, dt, l, kappa, random)
                 
-                t = n * steps_sample * dt
+            t = n * steps_sample * dt
 
-                # Step 2.5: Sample dir
-                dir = os.path.join(out_dir, f"sample_{id:04d}")
-                os.makedirs(dir, exist_ok = True)
+            # Step 2.5: Sample dir
+            dir = os.path.join(out_dir, f"sample_{id:04d}")
+            os.makedirs(dir, exist_ok = True)
 
-                # Step 3: Saving positions
-                np.save(os.path.join(dir, f"positions_t={t:.2f}.npy"), x)
+            # Step 3: Saving positions
+            np.save(os.path.join(dir, f"positions_t={t:.2f}.npy"), x)
 
-                # Step 4: Saving metadata.
-                # Current metadata schema: [Gamma, Kappa, N], editable
-                np.save(os.path.join(dir, f"metadata_t={t:.2f}.npy"), np.array([gamma, kappa, N]))
+            # Step 4: Saving metadata.
+            # Current metadata schema: [Gamma, Kappa, N], editable
+            np.save(os.path.join(dir, f"metadata_t={t:.2f}.npy"), np.array([gamma, kappa, N]))
 
-                # Step 5: Save snapshot.png
-                figure, axis = plt.subplots(figsize=(4, 4))
-                axis.scatter(x[:, 0], x[:, 1], s=10)
-                axis.set_aspect("equal") #Square Box
-                axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
+            # Step 5: Save snapshot.png
+            figure, axis = plt.subplots(figsize=(4, 4))
+            axis.scatter(x[:, 0], x[:, 1], s=10)
+            axis.set_aspect("equal") #Square Box
+            axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
 
-                figure.savefig(os.path.join(dir, f"snapshot_t={t:.2f}.png"), dpi=80)
+            figure.savefig(os.path.join(dir, f"snapshot_t={t:.2f}.png"), dpi=80)
 
-                # Step 6: Close the plot
-                plt.close(figure)          
+            # Step 6: Close the plot
+            plt.close(figure)          
 
-                # Step 7: Append it all to the global record i.e manifest.csv
-                seed = id % n_seeds + 1
-                manifest_rows.append((id, gamma, kappa, seed))
-                print(f"[{id+1}/{n_samples}]\ngamma = {gamma}\nkappa = {kappa}") # Prints how many samples have been printed and their corresponding gamma kappa values
-                ''' Like:
+            # Step 7: Append it all to the global record i.e manifest.csv
+            seed = id % n_seeds + 1
+            manifest_rows.append((id, gamma, kappa, seed))
+            print(f"[{id+1}/{n_samples}]\ngamma = {gamma}\nkappa = {kappa}") # Prints how many samples have been printed and their corresponding gamma kappa values
+            ''' Like:
                         [2/27]
-                            gamma = 2.0
-                            kappa = 1.0
-                '''
-
+                        gamma = 2.0
+                        kappa = 1.0                '''
             # Step 8: Go to the next id
             id = id+1
+
+    
 
 
 '''
