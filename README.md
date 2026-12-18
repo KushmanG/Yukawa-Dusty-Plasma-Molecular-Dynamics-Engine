@@ -72,6 +72,7 @@ python3 run.py [arguments]
 |---|---|---|
 | `--skip-validation` | Creates a dataset without using the validation ladder | Arbitrary |
 | `--pilot` | Runs validation and returns a small 3x3x3 dataset | Just to check if the pipeline works/to test the CNN on a small dataset |
+| `--save-snapshots` | Saves snpshot.png for being able to see the snapshot yourself, has no use for the CNN | Arbitrary
 | `--frames` | Sets the number of frames (snapshots) taken per sample, default 6000 | When you need more/fewer timestamped snapshots per sample, e.g. for the g(r) benchmark |
 | `--particles` | Sets the number of particles per sample, default 256 | When you want a bigger or smaller simulated system |
 | `--time-step` | Sets the simulation time step `dt`, default 0.01 | To trade off accuracy vs. speed of the simulation |

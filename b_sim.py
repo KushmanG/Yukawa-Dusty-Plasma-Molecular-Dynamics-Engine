@@ -330,3 +330,56 @@ Following tasks:
 4. Work on final output format and CLI
 '''
 
+'''
+Local bond orientational order <|psi6|>
+
+For every particle j, look at its 6 nearest neighbours k and the angles theta_jk of the bonds to them:
+
+        psi6_j = (1/6) * sum_k exp(6 i theta_jk)
+
+In a perfect triangular lattice all 6 bonds are 60 degrees apart --> 6*theta differs by 360 degrees --> all
+the exp() terms point the same way --> |psi6_j| = 1. In a liquid the angles are random --> |psi6_j| is small.
+<|psi6|> = average of |psi6_j| over all particles.
+
+Why we need it on top of g(r): g(r) only counts DISTANCES, psi6 sees ANGLES. A crystal that is still
+annealing (defects healing) changes psi6 a lot more than g(r) --> much more sensitive equilibration probe.
+Huang et al. used <|psi6|> = 0.45 as their melting criterion for 2D complex plasmas, same quantity.
+
+(Using the 6 nearest neighbours instead of a Voronoi construction is a standard simplification.)
+'''
+
+def psi6(positions):
+    N = len(positions)
+    l = L(N)
+
+    disp = positions[None, :, :] - positions[:, None, :]    # disp[j, k] = x_k - x_j  (bond from j to k)
+    disp -= l * np.round(disp / l)                          # minimum image convention, same as everywhere else
+    dist = np.sqrt(np.sum(disp * disp, axis = -1))
+    np.fill_diagonal(dist, np.inf)                          # a particle is not its own neighbour
+
+    nn = np.argpartition(dist, 6, axis = 1)[:, :6]          # indices of the 6 nearest neighbours of each particle
+    j = np.arange(N)[:, None]
+    theta = np.arctan2(disp[j, nn, 1], disp[j, nn, 0])     # bond angles, shape (N, 6)
+
+    psi6_j = np.mean(np.exp(6j * theta), axis = 1)          # complex, one per particle
+    return float(np.mean(np.abs(psi6_j)))
+
+'''
+Melting line of 2D Yukawa, fitted to MD data by Hartmann et al., PRE 72, 026409 (2005):
+
+        Gamma_m(kappa) = 131 / (1 - 0.388 k^2 + 0.138 k^3 - 0.0138 k^4)
+'''
+def gamma_melt(kappa):
+    kappa = np.asarray(kappa, dtype = float)
+    return 131 / (1 - 0.388*kappa**2 + 0.138*kappa**3 - 0.0138*kappa**4)
+
+'''
+LIQUID CUT: we only keep samples with Gamma < 0.4 * Gamma_m(kappa), NOT Gamma < Gamma_m. Why 0.4:
+The equilibration study (Analysis/Equilibration) compared the SAME runs at t = 60 and t = 120.
+    below 0.4 Gamma_m      --> g_max and psi6 don't move (shifts ~0, random sign)
+    0.4 Gamma_m and above  --> every group of cells is still getting more ordered (+1% to +11%)
+So liquids close to melting relax slowly and are NOT equilibrated at t = 60. Below 0.4 they are.
+'''
+MARGIN = 0.4
+def is_liquid(gamma, kappa):
+    return np.asarray(gamma, dtype = float) < MARGIN * gamma_melt(kappa)

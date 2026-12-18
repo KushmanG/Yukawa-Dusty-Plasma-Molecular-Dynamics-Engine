@@ -4,6 +4,7 @@ __pycache__/
 *.pyc                                  
 .DS_Store                              
 .ipynb_checkpoints/   
-data/
+data*/
 heuristics.py
 /pilot_data/
+xlegacy_code_backup.py

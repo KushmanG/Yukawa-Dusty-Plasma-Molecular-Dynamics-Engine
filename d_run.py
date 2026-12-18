@@ -1,5 +1,6 @@
 from c_test import run_validation
 from b_sim import *
+import time
 
 # Dataset Size management for Pilot Dataset
 P_GAMMA_VALUE_COUNT = 3
@@ -9,6 +10,7 @@ def parse_args():
     p = argparse.ArgumentParser(description= "Generating a 2D Dusty Plasma Dataset")
     p.add_argument("--skip-validation", action = "store_true")
     p.add_argument("--pilot", action = "store_true", help = "Tiny 3x3x3 grid for a fast smoke test") 
+    p.add_argument("--save-snapshots", action = "store_true", help = "Saves snapshot.png only if this argument is written, else the dataset doesn't contain snapshot.png files, make the process slightly faster in my opinion man idk")
     p.add_argument("--frames", type = int, default = 6000, help = "Number of frames to simulate per sample")
     p.add_argument("--particles", type = int, default = 256, help = "Number of particles per sample")
     p.add_argument("--time-step", type = float, default = 0.01, help = "Time step for simulation")
@@ -29,6 +31,7 @@ Validation can be skipped for quick inspections on the same variables by:
 if not args.skip_validation:
     if not run_validation():
         sys.exit("Validation Failed")
+
 
 '''
 DATASET GRID, 2 possibilities:
@@ -51,11 +54,11 @@ else:
 
 n_samples = len(gammas) * len(kappas) * n_seeds
 print(f"Grid: {len(gammas)} gammas x {len(kappas)} kappas x {n_seeds} seeds = {n_samples} samples")
-print(f"  gammas = {np.round(gammas, 1)}")
-print(f"  kappas = {np.round(kappas, 2)}")
+print(f"  Gammas = {np.round(gammas, 1)}")
+print(f"  Kappas = {np.round(kappas, 2)}")
 
 # Deciding output directory and making them
-out_dir = "pilot_data" if args.pilot else f"data_{args.frames}frames_{args.particles}particles_{len(gammas)}x{len(kappas)}x{n_seeds}"
+out_dir = "pilot_data" if args.pilot else f"data_{args.frames}frames_{args.particles}particles_{args.sampling_time}s_sampling_time{len(gammas)}x{len(kappas)}x{n_seeds}"
 os.makedirs(out_dir, exist_ok = True)
 
 '''
@@ -90,6 +93,9 @@ So the steps go like:
 8. id++ 
 '''
 
+# DATA GENERATION STARTS SO WE STORE THE STARTING TIME
+gen_start = time.perf_counter()
+
 for gamma in gammas:
     for kappa in kappas:
         for s in range(n_seeds):
@@ -121,16 +127,16 @@ for gamma in gammas:
             # Current metadata schema: [Gamma, Kappa, N], editable
             np.save(os.path.join(dir, f"metadata_t={t:.2f}.npy"), np.array([gamma, kappa, N]))
 
-            # Step 5: Save snapshot.png
-            figure, axis = plt.subplots(figsize=(4, 4))
-            axis.scatter(x[:, 0], x[:, 1], s=10)
-            axis.set_aspect("equal") #Square Box
-            axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
+            # Step 5: Save snapshot.png if the user wants it
 
-            figure.savefig(os.path.join(dir, f"snapshot_t={t:.2f}.png"), dpi=80)
+            if args.save_snapshots:
+                figure, axis = plt.subplots(figsize=(4, 4))
+                axis.scatter(x[:, 0], x[:, 1], s=10)
+                axis.set_aspect("equal") #Square Box
+                axis.axis("off") # We are removing axes so that there is no extra stuff except the particles in a snapshots
 
-            # Step 6: Close the plot
-            plt.close(figure)          
+                figure.savefig(os.path.join(dir, f"snapshot_t={t:.2f}.png"), dpi=80)
+                plt.close(figure)          
 
             # Step 7: Append it all to the global record i.e manifest.csv
             seed = id % n_seeds + 1
@@ -143,7 +149,12 @@ for gamma in gammas:
             # Step 8: Go to the next id
             id = id+1
 
-    
+# DATAT GENERATION ENDS
+gen_end = time.perf_counter()
+gen_time = gen_end - gen_start 
+time_inference_path = os.path.join(out_dir, "generation_time.txt")
+with open(time_inference_path, "w") as f:
+    f.write(f"{gen_time:.4f}") #cz f.write() needs a string apparently
 
 
 '''
